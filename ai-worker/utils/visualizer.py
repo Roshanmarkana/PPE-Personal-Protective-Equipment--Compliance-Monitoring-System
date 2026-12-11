@@ -101,16 +101,32 @@ class SnapshotVisualizer:
             
             is_compliant = person.get("is_compliant", True)
             missing_ppe = person.get("missing_ppe", [])
+            compliance_status = person.get(
+                "compliance_status",
+                "SAFE" if is_compliant else "UNSAFE"
+            )
+            not_evaluated_ppe = person.get("not_evaluated_ppe", [])
             track_id = person.get("track_id")
             emp_name = person.get("employee_name") or (f"Worker #{track_id}" if track_id else "Worker")
             
-            box_color = COLOR_GREEN if is_compliant else COLOR_RED
+            if compliance_status == "UNEVALUATED":
+                box_color = (0, 165, 255)  # Orange
+            elif compliance_status == "SAFE":
+                box_color = COLOR_GREEN
+            else:
+                box_color = COLOR_RED
             
             # 1. Draw Single Person Bounding Box
             cls.draw_rounded_rectangle(annotated, (px1, py1), (px2, py2), box_color, thickness=2, corner_radius=8)
 
             # 2. Draw Top Tag Badge (Worker Name + SAFE / VIOLATION status)
-            badge_text = f"{emp_name} | {'SAFE' if is_compliant else 'VIOLATION'}"
+            status_label = {
+                "SAFE": "SAFE",
+                "UNSAFE": "VIOLATION",
+                "UNEVALUATED": "NOT EVALUATED"
+            }.get(compliance_status, "NOT EVALUATED")
+
+            badge_text = f"{emp_name} | {status_label}"
             (tw, th), _ = cv2.getTextSize(badge_text, cv2.FONT_HERSHEY_SIMPLEX, 0.55, 2)
             if py1 - th - 14 < 0:
                 # If too close to top edge, render badge cleanly inside the top of the bounding box
@@ -142,54 +158,59 @@ class SnapshotVisualizer:
                 if not any(normalize_ppe_category(m) == normalize_ppe_category(d) for d in detected_gear)
             ]
 
-            if not is_compliant and unmatched_missing:
-                warn_text = f"MISSING: {', '.join(unmatched_missing)}"
-                (mw, mh), _ = cv2.getTextSize(warn_text, cv2.FONT_HERSHEY_SIMPLEX, 0.48, 1)
-                if py2 + mh + 12 > h_img:
-                    bar_y1 = max(0, py2 - mh - 12)
-                    bar_y2 = py2
-                    text_bar_y = py2 - 4
-                else:
-                    bar_y1 = py2
-                    bar_y2 = min(h_img - 1, py2 + mh + 10)
-                    text_bar_y = bar_y2 - 4
+            if compliance_status == "UNSAFE" and unmatched_missing:
+                status_text = f"MISSING: {', '.join(unmatched_missing)}"
+                bar_color = COLOR_RED
 
-                bar_x2 = min(w_img - 1, px1 + mw + 16)
-                cv2.rectangle(annotated, (px1, bar_y1), (bar_x2, bar_y2), COLOR_RED, -1)
-                cv2.putText(
-                    annotated,
-                    warn_text,
-                    (px1 + 8, text_bar_y),
-                    cv2.FONT_HERSHEY_SIMPLEX,
-                    0.48,
-                    COLOR_WHITE,
-                    1,
-                    cv2.LINE_AA
+            elif compliance_status == "UNEVALUATED":
+                status_text = (
+                    f"NOT CHECKED: {', '.join(not_evaluated_ppe)}"
+                    if not_evaluated_ppe
+                    else "PPE NOT FULLY EVALUATED"
                 )
-            elif is_compliant:
-                safe_text = "PPE VERIFIED [SAFE]"
-                (sw, sh), _ = cv2.getTextSize(safe_text, cv2.FONT_HERSHEY_SIMPLEX, 0.45, 1)
-                if py2 + sh + 12 > h_img:
-                    bar_y1 = max(0, py2 - sh - 12)
-                    bar_y2 = py2
-                    text_bar_y = py2 - 4
-                else:
-                    bar_y1 = py2
-                    bar_y2 = min(h_img - 1, py2 + sh + 10)
-                    text_bar_y = bar_y2 - 4
+                bar_color = (0, 165, 255)  # Orange
 
-                bar_x2 = min(w_img - 1, px1 + sw + 16)
-                cv2.rectangle(annotated, (px1, bar_y1), (bar_x2, bar_y2), COLOR_GREEN, -1)
-                cv2.putText(
-                    annotated,
-                    safe_text,
-                    (px1 + 8, text_bar_y),
-                    cv2.FONT_HERSHEY_SIMPLEX,
-                    0.45,
-                    COLOR_WHITE,
-                    1,
-                    cv2.LINE_AA
-                )
+            elif compliance_status == "SAFE":
+                status_text = "PPE VERIFIED [SAFE]"
+                bar_color = COLOR_GREEN
+
+            else:
+                status_text = "PPE NOT FULLY EVALUATED"
+                bar_color = (0, 165, 255)
+
+            (sw, sh), _ = cv2.getTextSize(
+                status_text, cv2.FONT_HERSHEY_SIMPLEX, 0.45, 1
+            )
+
+            if py2 + sh + 12 > h_img:
+                bar_y1 = max(0, py2 - sh - 12)
+                bar_y2 = py2
+                text_bar_y = py2 - 4
+            else:
+                bar_y1 = py2
+                bar_y2 = min(h_img - 1, py2 + sh + 10)
+                text_bar_y = bar_y2 - 4
+
+            bar_x2 = min(w_img - 1, px1 + sw + 16)
+
+            cv2.rectangle(
+                annotated,
+                (px1, bar_y1),
+                (bar_x2, bar_y2),
+                bar_color,
+                -1
+            )
+
+            cv2.putText(
+                annotated,
+                status_text,
+                (px1 + 8, text_bar_y),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.45,
+                COLOR_WHITE,
+                1,
+                cv2.LINE_AA
+            )
 
         return annotated
 

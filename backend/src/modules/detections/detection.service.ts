@@ -90,14 +90,29 @@ export class DetectionService {
     const allPpeItems = await db.select().from(ppeItems);
     let missingItemNames: string[] = [];
 
-    if (input.missing_ppe_items && input.missing_ppe_items.length > 0) {
+    if (input.missing_ppe_items !== undefined) {
       missingItemNames = input.missing_ppe_items;
     } else if (input.detected_ppe_items && resolvedZoneId) {
-      const zoneRequirements = await zoneRepository.getZonePpeRequirements(resolvedZoneId);
-      const mandatoryRequirements = zoneRequirements.filter((r) => r.mandatory && r.ppe_name);
-      const detectedLower = input.detected_ppe_items.map((i) => i.toLowerCase().trim());
+      const zoneRequirements =
+        await zoneRepository.getZonePpeRequirements(resolvedZoneId);
+
+      const mandatoryRequirements = zoneRequirements.filter(
+        (r) => r.mandatory && r.ppe_name
+      );
+
+      const detectedLower = input.detected_ppe_items.map(
+        (i) => i.toLowerCase().trim()
+      );
+
       missingItemNames = mandatoryRequirements
-        .filter((req) => !detectedLower.some((d) => d.includes(req.ppe_name!.toLowerCase()) || req.ppe_name!.toLowerCase().includes(d)))
+        .filter(
+          (req) =>
+            !detectedLower.some(
+              (d) =>
+                d.includes(req.ppe_name!.toLowerCase()) ||
+                req.ppe_name!.toLowerCase().includes(d)
+            )
+        )
         .map((r) => r.ppe_name as string);
     }
 

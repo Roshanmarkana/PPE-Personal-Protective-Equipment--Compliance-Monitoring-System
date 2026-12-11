@@ -179,6 +179,8 @@ class CameraStreamProcessor:
                     **p,
                     "is_compliant": eval_result["is_compliant"],
                     "missing_ppe": eval_result["missing_ppe"],
+                    "compliance_status": eval_result["compliance_status"],
+                    "not_evaluated_ppe": eval_result["not_evaluated_ppe"],
                     "employee_id": worker_state.employee_id,
                     "employee_name": worker_state.employee_name or (f"Worker #{track_id}" if track_id else "Worker")
                 }

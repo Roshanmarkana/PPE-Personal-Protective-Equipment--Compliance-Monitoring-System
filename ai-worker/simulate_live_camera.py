@@ -101,6 +101,8 @@ def run_live_simulation(video_source: str = "0", required_ppe: list = None):
                     **p,
                     "is_compliant": eval_res["is_compliant"],
                     "missing_ppe": eval_res["missing_ppe"],
+                    "compliance_status": eval_res["compliance_status"],
+                    "not_evaluated_ppe": eval_res["not_evaluated_ppe"],
                     "employee_name": worker_state.employee_name or f"Worker #{track_id}"
                 })
 

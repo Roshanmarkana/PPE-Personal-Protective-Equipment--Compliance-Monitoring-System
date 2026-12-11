@@ -75,6 +75,24 @@ class TestRuleEngineAndTracker(unittest.TestCase):
         manager.cleanup_stale_tracks()
         self.assertNotIn(42, manager.active_tracks)
 
+    
+    def test_unsupported_ppe_is_not_reported_as_missing(self):
+        engine = ZoneRuleEngine(default_cooldown_seconds=15.0)
+        track = TrackedWorkerState(track_id=10)
+
+        result = engine.evaluate_compliance(
+            worker_track=track,
+            detected_gear=["Hardhat", "Safety Vest"],
+            required_ppe=["Hardhat", "Safety Vest", "Safety Goggles"],
+            cooldown_seconds=15.0,
+        )
+
+        self.assertTrue(result["is_compliant"])
+        self.assertEqual(result["missing_ppe"], [])
+        self.assertEqual(result["not_evaluated_ppe"], ["Safety Goggles"])
+        self.assertEqual(result["compliance_status"], "UNEVALUATED")
+        self.assertFalse(result["should_dispatch_alert"])
+
 
 if __name__ == "__main__":
     unittest.main()
